@@ -1,0 +1,54 @@
+{
+  "passed": true,
+  "cases": [
+    {
+      "name": "Confined flow \u2014 hydraulic gradient",
+      "max_budget_percent": 0.0,
+      "steps": 1,
+      "passed": true,
+      "error_m": 1.0658141036401503e-14,
+      "limit_m": 1e-05
+    },
+    {
+      "name": "Recharge \u2014 groundwater mound",
+      "max_budget_percent": 1.015061051085863e-12,
+      "steps": 1,
+      "passed": true,
+      "error_m": 1.0658141036401503e-14,
+      "limit_m": 1e-05
+    },
+    {
+      "name": "Unconfined flow \u2014 water table",
+      "max_budget_percent": 1.287944644762717e-10,
+      "steps": 1,
+      "passed": true,
+      "error_m": 0.006568068222357226,
+      "limit_m": 0.05
+    },
+    {
+      "name": "Pumping study \u2014 baseline",
+      "max_budget_percent": 0.0,
+      "steps": 41,
+      "passed": true
+    },
+    {
+      "name": "Pumping study \u2014 abstraction and recovery",
+      "max_budget_percent": 1.114143647622696e-06,
+      "steps": 41,
+      "passed": true
+    },
+    {
+      "name": "Multilayer \u2014 aquifer and aquitard",
+      "max_budget_percent": 1.372867967699346e-08,
+      "steps": 1,
+      "passed": true
+    },
+    {
+      "name": "Pumping and recovery pair",
+      "pre_pumping_difference_m": 0.0,
+      "end_pumping_change_m": -1.8591934102831935,
+      "end_recovery_change_m": -0.00609454474349036,
+      "passed": true
+    }
+  ]
+}
