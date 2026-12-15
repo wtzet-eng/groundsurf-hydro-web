@@ -1,11 +1,15 @@
 """Native Windows scientific regression; no private data, no installer claim."""
 import hashlib, json, os, pathlib, subprocess, sys
 ROOT=pathlib.Path(__file__).resolve().parents[2]
-OUT=ROOT/'qualification';SRC=OUT/'app'
+OUT=ROOT/'qualification';OUT.mkdir(exist_ok=True);SRC=pathlib.Path(os.environ.get('GS_HYDRO_APP',str(OUT/'app'))).resolve()
 assert sys.platform=='win32' and sys.version_info[:2]==(3,12)
 os.environ['GROUNDSURF_HYDRO_ENGINE']=str(SRC/'bin/mf6.exe');os.environ['GROUNDSURF_HYDRO_DATA']=str(OUT/'data')
 sys.path.insert(0,str(SRC));os.chdir(SRC)
 import numpy as np
+if os.environ.get('GS_BUNDLED_PYTHON'):
+    expected=pathlib.Path(os.environ['GS_BUNDLED_PYTHON']).resolve()
+    assert pathlib.Path(sys.executable).resolve().is_relative_to(expected)
+    assert pathlib.Path(np.__file__).resolve().is_relative_to(expected)
 import hydro
 import tkinter as tk
 from release.app import Hydro

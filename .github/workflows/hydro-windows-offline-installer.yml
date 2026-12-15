@@ -1,0 +1,83 @@
+name: Hydro offline Windows installer evaluation
+on:
+  push:
+    branches: [feat/hydro-windows-offline-installer]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stage:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12.10'
+          architecture: x64
+      - run: python packaging/qa/prepare-windows.py
+      - run: python packaging/windows/stage.py
+      - name: Verify relocated bundled Python and scientific runtime
+        shell: pwsh
+        run: |
+          $env:GS_HYDRO_APP = Join-Path $PWD 'payload/app'
+          $env:GS_BUNDLED_PYTHON = Join-Path $PWD 'payload/python'
+          & .\payload\python\python.exe -I packaging/qa/qualify-windows.py
+          if ($LASTEXITCODE -ne 0) { throw 'Bundled runtime qualification failed' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: hydro-staged-offline-payload
+          path: payload/
+          retention-days: 7
+  package:
+    needs: stage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: hydro-staged-offline-payload
+          path: payload
+      - run: sudo apt-get install -y --no-install-recommends nsis=3.09-4ubuntu1 nsis-common=3.09-4ubuntu1
+      - run: bash packaging/windows/build.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: hydro-windows-installer-candidate
+          path: dist/
+          retention-days: 7
+  install:
+    needs: package
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: hydro-windows-installer-candidate
+          path: dist
+      - name: Install exact candidate and verify native scientific runtime
+        shell: pwsh
+        run: |
+          $installer = Get-Item dist/*.exe
+          $expected = ((Get-Content dist/SHA256SUMS.txt) -split '\s+')[0]
+          if ((Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expected) { throw 'Checksum mismatch' }
+          $p = Start-Process -FilePath $installer.FullName -ArgumentList '/S' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw 'Installation failed' }
+          $dir = Join-Path $env:LOCALAPPDATA 'GroundSurf\Hydro Desktop'
+          $env:GS_HYDRO_APP = Join-Path $dir 'app'
+          $env:GS_BUNDLED_PYTHON = Join-Path $dir 'python'
+          & (Join-Path $dir 'python\python.exe') -I packaging/qa/qualify-windows.py
+          if ($LASTEXITCODE -ne 0) { throw 'Installed scientific verification failed' }
+          Set-Content (Join-Path $dir 'qa-user-file.txt') 'preserve'
+          $p = Start-Process -FilePath (Join-Path $dir 'Uninstall.exe') -ArgumentList '/S' -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or (Test-Path (Join-Path $dir 'python\python.exe'))) { throw 'Uninstall failed' }
+          if ((Get-Content (Join-Path $dir 'qa-user-file.txt')).Trim() -ne 'preserve') { throw 'User data not preserved' }
+          Write-Host 'PASS actual offline installer, native scientific runs, GUI and removal'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: hydro-windows-installed-verification
+          path: qualification/windows-verification.json
+          if-no-files-found: warn
+          retention-days: 7
