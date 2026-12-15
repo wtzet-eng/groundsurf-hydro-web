@@ -35,7 +35,7 @@ jobs:
           test -n "$FC"
           export FC
           "$FC" --version | tee qualification/compiler.txt
-          meson setup modflow-build modflow-source --buildtype=release -Doptimization=1 -Dfortran_link_args=-static-libgfortran,-static-libgcc
+          meson setup modflow-build modflow-source --buildtype=release -Doptimization=1 -Dfortran_link_args="['-static-libgfortran','-static-libgcc']"
           meson compile -C modflow-build src/mf6:executable
           file modflow-build/src/mf6
           lipo modflow-build/src/mf6 -verify_arch x86_64
