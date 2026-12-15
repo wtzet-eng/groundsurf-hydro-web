@@ -1,0 +1,47 @@
+name: Hydro Ubuntu installed package qualification
+on:
+  push:
+    branches: [feat/hydro-ubuntu-installed-qa]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      XDG_DATA_HOME: ${{ github.workspace }}/qualification/user-data
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - name: Fetch and verify exact published package
+        run: |
+          mkdir -p qualification
+          curl --fail --location --retry 2 -o qualification/hydro.deb https://github.com/wtzet-eng/groundsurf-hydro-web/releases/download/v0.1.92-ubuntu-evaluation/GroundSurf-Hydro-0.1.92-Ubuntu-amd64.deb
+          printf '%s  %s\n' 399fc8e32bc05861ced11566d7dd0e53db8e9b576f326715612520423432fe60 qualification/hydro.deb | sha256sum -c -
+      - name: Install public package and initialize pinned runtime
+        run: |
+          sudo apt-get install -y --no-install-recommends "$PWD/qualification/hydro.deb" python3.12-venv xvfb
+          dpkg-query -W groundsurf-hydro
+          groundsurf-hydro --setup-only
+          groundsurf-hydro --setup-only
+      - name: Verify installed scientific engine and GUI
+        run: |
+          python="$XDG_DATA_HOME/GroundSurf/Hydro/runtime-0192-cp312-amd64/bin/python"
+          xvfb-run -a "$python" -I packaging/qa/qualify-ubuntu.py
+      - name: Verify removal preserves user-local model data
+        run: |
+          sha256sum qualification/runs/00/results.npz > qualification/preserve.sha256
+          mkdir -p "$XDG_DATA_HOME/GroundSurf/Hydro/runs"
+          cp qualification/runs/00/model.json "$XDG_DATA_HOME/GroundSurf/Hydro/runs/model.json"
+          sha256sum "$XDG_DATA_HOME/GroundSurf/Hydro/runs/model.json" >> qualification/preserve.sha256
+          sudo apt-get purge -y groundsurf-hydro
+          test ! -e /usr/bin/groundsurf-hydro
+          sha256sum -c qualification/preserve.sha256
+          echo 'PASS actual package removal and user-data preservation'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: hydro-ubuntu-installed-verification
+          path: qualification/installed-verification.json
+          if-no-files-found: warn
+          retention-days: 7
