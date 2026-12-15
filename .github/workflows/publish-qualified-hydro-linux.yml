@@ -1,0 +1,53 @@
+name: Publish qualified Hydro Linux offline artifact
+on:
+  push:
+    branches: [release/hydro-linux-offline-artifact-49558501226]
+    paths: ['.github/workflows/publish-qualified-hydro-linux.yml']
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: publish-hydro-linux-offline-0192
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: wtzet-eng/groundsurf-hydro-web
+    steps:
+      - name: Confirm exact successful qualification and download pinned artifact
+        run: |
+          set -euo pipefail
+          gh api repos/$GH_REPO/actions/runs/49558501226 --jq '.conclusion' | grep -x success
+          gh api repos/$GH_REPO/actions/artifacts/16886924257 --jq '.digest' | grep -x 'sha256:c96fcab6f06bdb444fec1f39113c310f087f14b0cea6022cc37f8026b35ead3b'
+          gh api repos/$GH_REPO/actions/artifacts/16886924257/zip > artifact.zip
+          echo 'c96fcab6f06bdb444fec1f39113c310f087f14b0cea6022cc37f8026b35ead3b  artifact.zip' | sha256sum -c -
+          mkdir dist
+          python3 - <<'PY'
+          import zipfile,pathlib
+          expected={'GroundSurf-Hydro-0.1.92-Linux-x64-OFFLINE-SETUP.run','GroundSurf-Hydro-0.1.92-Linux-x64-OFFLINE-PORTABLE.tar.gz','SHA256SUMS.txt'}
+          with zipfile.ZipFile('artifact.zip') as z:
+              assert set(z.namelist())==expected,z.namelist()
+              for n in expected:
+                  with z.open(n) as a, (pathlib.Path('dist')/n).open('wb') as b:
+                      import shutil
+                      shutil.copyfileobj(a,b)
+          PY
+          (cd dist; sha256sum -c SHA256SUMS.txt)
+      - name: Publish exact qualified binaries as evaluation
+        run: |
+          set -euo pipefail
+          tag=v0.1.92-linux-offline-evaluation
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists; no duplicate or overwrite."
+          else
+            gh release create "$tag" dist/*.run dist/*.tar.gz dist/SHA256SUMS.txt --target 432bf466cef1a2011d156fc8e0aacfc24a7edbe9 --prerelease --title 'GroundSurf Hydro 0.1.92 — self-contained Linux evaluation' --notes 'Bundled native MODFLOW 6.8.2, scientific Python and Tk. No first-run scientific runtime downloads. Compatible system graphics libraries and glibc required; the user-local installer uses system Python 3.10+ and ordinary shell utilities for file copying and verification. The portable edition needs no separate Python installation. Hosted Ubuntu 24.04, Debian 13 and Fedora 43 passed actual installation, extraction, six numerical reference models in both editions, virtual-display GUI startup and removal preserving a user project. Research evaluation; no interactive physical desktop qualification implied. Evidence: https://github.com/wtzet-eng/groundsurf-hydro-web/actions/runs/49558501226'
+          fi
+          base="https://github.com/$GH_REPO/releases/download/$tag"
+          curl -fsSL --retry 3 "$base/SHA256SUMS.txt" | cmp - dist/SHA256SUMS.txt
+          for f in dist/*.run dist/*.tar.gz; do
+            test "$(curl -fsSL --retry 3 --range 0-0 -o /dev/null -w '%{http_code}' "$base/$(basename "$f")")" = 206
+          done
+          echo 'PASS public release and exact checksums'
