@@ -1,0 +1,89 @@
+name: Hydro self-contained Linux scientific application
+on:
+  push:
+    branches: [feat/hydro-linux-offline-bundle]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Prepare build tools and exact public scientific payload
+        run: |
+          sudo apt-get install -y --no-install-recommends python3-tk python3-venv xvfb xauth
+          python3 packaging/linux/prepare.py
+          python3 -m venv qualification/build-venv
+          qualification/build-venv/bin/python -m pip --isolated install --only-binary=:all: --require-hashes -r packaging/linux/requirements.txt -r packaging/linux/build-requirements.txt
+      - name: Freeze original scientific workspace and test bundled application
+        run: |
+          export GS_BUILD_PYTHON="$PWD/qualification/build-venv/bin/python"
+          bash packaging/linux/build.sh
+          python3 packaging/linux/package.py
+          (cd linux-dist; sha256sum -c SHA256SUMS.txt)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: hydro-linux-offline-candidate
+          path: linux-dist/
+          retention-days: 7
+  qualify:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['ubuntu:24.04','debian:13','fedora:43']
+        include:
+          - image: 'ubuntu:24.04'
+            label: ubuntu24
+          - image: 'debian:13'
+            label: debian13
+          - image: 'fedora:43'
+            label: fedora43
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: hydro-linux-offline-candidate
+          path: dist
+      - name: Prepare system libraries only, not scientific Python
+        run: |
+          if command -v apt-get >/dev/null; then
+            apt-get update
+            apt-get install -y --no-install-recommends python3 libx11-6 libxext6 libxrender1 libxft2 libfontconfig1 libfreetype6 libgl1 libxss1 libxau6 libxdmcp6 libxcb1 xvfb xauth desktop-file-utils util-linux tar gzip
+          else
+            dnf install -y python3 libX11 libXext libXrender libXft fontconfig freetype mesa-libGL libXScrnSaver libXau libXdmcp libxcb xorg-x11-server-Xvfb xorg-x11-xauth desktop-file-utils util-linux shadow-utils tar gzip
+          fi
+          (cd dist; sha256sum -c SHA256SUMS.txt)
+          useradd -m qauser
+          mkdir qualification
+          chown qauser:qauser qualification
+      - name: Verify actual installation, portable archive and all six scientific models
+        run: |
+          runuser -u qauser -- env XDG_DATA_HOME="$PWD/qualification/user data" sh -ec '
+            sh dist/*-SETUP.run
+            app="$XDG_DATA_HOME/groundsurf-hydro-native-linux"
+            desktop-file-validate "$XDG_DATA_HOME/applications/groundsurf-hydro-native-linux.desktop"
+            xvfb-run -a "$app/launch.sh" --verify-bundle "$PWD/qualification/installed.json"
+            mkdir qualification/portable
+            tar -xzf dist/*-PORTABLE.tar.gz -C qualification/portable
+            launch=$(find "$PWD/qualification/portable" -name launch.sh -type f)
+            xvfb-run -a "$launch" --verify-bundle "$PWD/qualification/portable.json"
+            echo preserve > "$app/project.txt"
+            sh "$app/uninstall.sh"
+            test "$(cat "$app/project.txt")" = preserve
+            test ! -e "$app/launch.sh"
+            echo PASS actual installed and portable scientific bundle and data-preserving removal
+          '
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: hydro-offline-${{ matrix.label }}-evidence
+          path: qualification/*.json
+          if-no-files-found: warn
+          retention-days: 7
