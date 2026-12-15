@@ -36,7 +36,7 @@ jobs:
           export FC
           "$FC" --version | tee qualification/compiler.txt
           meson setup modflow-build modflow-source --buildtype=release -Doptimization=1
-          meson compile -C modflow-build mf6
+          meson compile -C modflow-build src/mf6:executable
           file modflow-build/src/mf6
           lipo modflow-build/src/mf6 -verify_arch x86_64
           otool -L modflow-build/src/mf6 | tee qualification/linkage.txt
