@@ -18,7 +18,8 @@ jobs:
       - name: Prepare exact published scientific payload and solver
         run: python packaging/qa/prepare-windows.py
       - name: Install pinned Windows wheels
-        run: python -m pip --isolated install --only-binary=:all: --require-hashes -r packaging/qa/requirements-windows-hashed.txt
+        run: |
+          python -m pip --isolated install --only-binary=:all: --require-hashes -r packaging/qa/requirements-windows-hashed.txt
       - name: Verify native solver, six synthetic references and GUI
         run: python packaging/qa/qualify-windows.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
