@@ -1,0 +1,55 @@
+name: Hydro Intel macOS source solver qualification
+on:
+  push:
+    branches: [feat/hydro-macos-intel-scientific-qa]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: macos-15-intel
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: MODFLOW-ORG/modflow6
+          ref: cea8ddbc4028b38ab572318602bb1dc4ce36408b
+          path: modflow-source
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12.10'
+          architecture: x64
+      - name: Install hash-pinned build and scientific dependencies
+        run: |
+          python -m pip --isolated install --only-binary=:all: --require-hashes -r packaging/qa/intel-build-requirements.txt -r packaging/qa/requirements-macos-intel-hashed.txt
+      - name: Build native Intel MODFLOW from pinned source
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = x86_64
+          mkdir -p qualification
+          FC=$(command -v gfortran || command -v gfortran-14 || command -v gfortran-15)
+          test -n "$FC"
+          export FC
+          "$FC" --version | tee qualification/compiler.txt
+          meson setup modflow-build modflow-source --buildtype=release -Doptimization=1
+          meson compile -C modflow-build mf6
+          file modflow-build/src/mf6
+          lipo modflow-build/src/mf6 -verify_arch x86_64
+          otool -L modflow-build/src/mf6 | tee qualification/linkage.txt
+      - run: python packaging/qa/prepare-macos-intel.py
+      - run: python packaging/qa/qualify-macos-intel.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: hydro-macos-intel-scientific-evidence
+          path: |
+            qualification/macos-solver-pin.json
+            qualification/macos-verification.json
+            qualification/compiler.txt
+            qualification/linkage.txt
+          if-no-files-found: warn
+          retention-days: 7
