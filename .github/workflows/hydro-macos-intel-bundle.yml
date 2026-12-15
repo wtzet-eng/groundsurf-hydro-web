@@ -35,7 +35,11 @@ jobs:
           test -n "$FC"
           export FC
           "$FC" --version | tee qualification/compiler.txt
-          meson setup modflow-build modflow-source --buildtype=release -Doptimization=1 -Dfortran_link_args="['-static-libgfortran','-static-libgcc']"
+          quadmath=$("$FC" -print-file-name=libquadmath.a)
+          test -f "$quadmath"
+          export QUADMATH_ARCHIVE="$quadmath"
+          link_args=$(python -c 'import json,os; print(json.dumps(["-static-libgfortran","-static-libgcc",os.environ["QUADMATH_ARCHIVE"]]))')
+          meson setup modflow-build modflow-source --buildtype=release -Doptimization=1 -Dfortran_link_args="$link_args"
           meson compile -C modflow-build src/mf6:executable
           file modflow-build/src/mf6
           lipo modflow-build/src/mf6 -verify_arch x86_64
