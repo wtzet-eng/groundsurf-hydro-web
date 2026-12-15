@@ -1,14 +1,14 @@
-name: Hydro Intel macOS source solver qualification
+name: Hydro Intel macOS offline bundle qualification
 on:
   push:
-    branches: [feat/hydro-macos-intel-scientific-qa]
+    branches: [feat/hydro-macos-intel-bundle]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   qualify:
     runs-on: macos-15-intel
-    timeout-minutes: 35
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -35,13 +35,26 @@ jobs:
           test -n "$FC"
           export FC
           "$FC" --version | tee qualification/compiler.txt
-          meson setup modflow-build modflow-source --buildtype=release -Doptimization=1
+          meson setup modflow-build modflow-source --buildtype=release -Doptimization=1 -Dfortran_link_args=-static-libgfortran,-static-libgcc
           meson compile -C modflow-build src/mf6:executable
           file modflow-build/src/mf6
           lipo modflow-build/src/mf6 -verify_arch x86_64
           otool -L modflow-build/src/mf6 | tee qualification/linkage.txt
+          python -c 'from pathlib import Path; lines=Path("qualification/linkage.txt").read_text().splitlines()[1:]; assert lines and all(x.strip().startswith(("/usr/lib/","/System/Library/")) for x in lines), lines'
       - run: python packaging/qa/prepare-macos-intel.py
       - run: python packaging/qa/qualify-macos-intel.py
+      - name: Install pinned bundling toolchain
+        run: |
+          python -m pip --isolated install --only-binary=:all: --require-hashes -r packaging/macos/build-requirements.txt
+      - name: Build and verify relocated offline native Intel application
+        run: bash packaging/macos/build.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: hydro-macos-intel-internal-bundle
+          path: macos-dist/
+          if-no-files-found: warn
+          retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
