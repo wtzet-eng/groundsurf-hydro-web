@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 py=${GS_BUILD_PYTHON:?}
-"$py" -m PyInstaller --noconfirm --clean --onedir --name GroundSurf-Hydro --paths qualification/app --add-data 'qualification/app/examples:examples' --collect-all flopy --collect-submodules h11 --collect-submodules h21 --collect-submodules h22 --collect-submodules release packaging/linux/launcher.py
+"$py" -m PyInstaller --noconfirm --clean --onedir --name GroundSurf-Hydro --paths qualification/app --add-data 'qualification/app/examples:examples' --hidden-import PIL._tkinter_finder --hidden-import PIL._imagingtk --collect-all flopy --collect-submodules h11 --collect-submodules h21 --collect-submodules h22 --collect-submodules release packaging/linux/launcher.py
 mkdir -p qualification/portable/runtime
 # PyInstaller may produce internal relative symlinks. Materialize only verified in-tree regular file targets so the unprivileged installer never follows external links.
 "$py" - <<'PY'
