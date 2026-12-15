@@ -1,0 +1,33 @@
+name: Hydro native Windows scientific QA
+on:
+  push:
+    branches: [feat/hydro-native-windows-qa]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Prepare exact published scientific payload and solver
+        run: python packaging/qa/prepare-windows.py
+      - name: Install pinned Windows wheels
+        run: python -m pip --isolated install --only-binary=:all: --require-hashes -r packaging/qa/requirements-windows-hashed.txt
+      - name: Verify native solver, six synthetic references and GUI
+        run: python packaging/qa/qualify-windows.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: hydro-windows-scientific-qualification
+          path: |
+            qualification/windows-verification.json
+            qualification/windows-runs/*/status.json
+            qualification/windows-runs/*/solver.log
+          if-no-files-found: warn
+          retention-days: 7
