@@ -46,6 +46,7 @@ with zipfile.ZipFile(solver) as z:
     info=z.getinfo(members[0]);assert 0<info.file_size<100_000_000
     with z.open(info) as a,exe.open('wb') as b:shutil.copyfileobj(a,b)
     pin.update(member=members[0],exe_size=info.file_size,exe_sha256=hashlib.sha256(exe.read_bytes()).hexdigest())
+assert pin['exe_sha256']=='a46617f4bcb0b018fd4722e7faf9865881206cc222758abe14056820ffc7f9a7' and pin['exe_size']==18288272
 exe.chmod(0o755)
 (OUT/'macos-solver-pin.json').write_text(json.dumps(pin,indent=2))
 # Change only executable path and platform-specific checksum guard in the QA copy.

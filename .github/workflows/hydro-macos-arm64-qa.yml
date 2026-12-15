@@ -21,7 +21,7 @@ jobs:
       - name: Inspect official native executable
         run: |
           file qualification/app/bin/mf6
-          lipo -verify_arch arm64 qualification/app/bin/mf6
+          lipo qualification/app/bin/mf6 -verify_arch arm64
           otool -L qualification/app/bin/mf6
       - run: |
           python -m pip --isolated install --only-binary=:all: --require-hashes -r packaging/qa/requirements-macos-arm64-hashed.txt
