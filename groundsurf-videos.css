@@ -1,0 +1,14 @@
+/* GroundSurf tutorial previews — local images, deliberate navigation only. */
+.gs-product-site .gs-video-section{max-width:780px;margin:1.75rem auto 0;text-align:left}
+.gs-product-site .gs-video-heading{font-size:15px;line-height:1.4;font-weight:550;letter-spacing:0;color:var(--muted);margin:0 0 .65rem;text-align:center}
+.gs-video-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;max-width:720px;margin:auto}
+.gs-video-grid.gs-video-single{max-width:460px}
+.gs-product-site .gs-video-card{display:block;color:var(--text);text-decoration:none;background:var(--panel);border:1px solid var(--edge);border-radius:14px;overflow:hidden;min-width:0;text-align:left}
+.gs-product-site .gs-video-card:hover{border-color:var(--accent);background:var(--soft)}
+.gs-video-cover{display:block;position:relative;aspect-ratio:16/9;background:#212121;overflow:hidden}
+.gs-product-site .gs-video-cover img{display:block;width:100%;height:100%;max-width:none;object-fit:cover;object-position:center}
+.gs-video-play{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:#212121e6;color:#fff;box-shadow:0 2px 8px #0005;font-size:21px;padding-left:3px}
+.gs-video-copy{display:block;padding:12px 15px 14px}
+.gs-video-title{display:block;font-size:15px;font-weight:550;line-height:1.4}
+.gs-video-watch{display:block;font-size:13px;font-weight:500;color:var(--accent);margin-top:5px}
+@media(max-width:680px){.gs-video-grid{grid-template-columns:1fr;max-width:460px}.gs-product-site .gs-video-section{margin-top:1.3rem}}
