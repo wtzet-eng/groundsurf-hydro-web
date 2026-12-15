@@ -7,7 +7,7 @@ solver=P(sys.executable).resolve().parent/'solver/mf6'
 assert hashlib.sha256(solver.read_bytes()).hexdigest()=='16bd7ea66b1d8440af4168619f5bcc4518e69da4814ef4ceadb2b3407e1a0082'
 data=P(os.environ.get('XDG_DATA_HOME',str(P.home()/'.local/share')))/'GroundSurf'/'Hydro'
 qa=len(sys.argv)==3 and sys.argv[1]=='--verify-bundle'
-if qa:data=P(sys.argv[2]).resolve().parent/'qa-data'
+if qa:data=P(sys.argv[2]).resolve().with_suffix('.qa-data')
 data.mkdir(parents=True,exist_ok=True)
 os.environ['GROUNDSURF_HYDRO_ENGINE']=str(solver);os.environ['GROUNDSURF_HYDRO_DATA']=str(data)
 import numpy as np
